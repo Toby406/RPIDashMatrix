@@ -1,4 +1,4 @@
-from core import settings
+from core import settings, display
 from apps import base_app
 from PIL import Image, ImageFont, ImageDraw
 from datetime import datetime
@@ -17,15 +17,20 @@ class HomeApp(base_app.BaseApp):
         
         
     def update(self) -> bool:
-        self.current_time = datetime.now(self.tz)
-        if(self.last_minutes != self.current_time.minute):
-            self.last_minutes = self.current_time.minute
-            return True
+
         if(not settings.input.held):
             super().update()
         else:
-            pass
-             
+            if(settings.input.value == settings.InputStatus.ENCODER_INCREASE):
+                display.increase_brightness()
+            elif(settings.input.value == settings.InputStatus.ENCODER_DECREASE):
+                display.decrease_brightness()
+
+        self.current_time = datetime.now(self.tz)
+        if(self.last_minutes != self.current_time.minute):
+            self.last_minutes = self.current_time.minute
+            return True             
+            
     def generate(self) -> Image:
         
         return self.generate_sakura()
@@ -47,9 +52,9 @@ class HomeApp(base_app.BaseApp):
         canvas.text((13, 6), self.padToTwoDigit(self.current_time.minute), settings.light_pink, font=self.font)
 
         #date
-        canvas.text((23, 6), self.padToTwoDigit(self.current_time.month), settings.dark_pink, font=self.font)
+        canvas.text((23, 6), self.padToTwoDigit(self.current_time.day), settings.dark_pink, font=self.font)
         canvas.text((30, 6), ".", settings.dark_pink, font=self.font)
-        canvas.text((33, 6), self.padToTwoDigit(self.current_time.day), settings.dark_pink, font=self.font)
+        canvas.text((33, 6), self.padToTwoDigit(self.current_time.month), settings.dark_pink, font=self.font)
         
         super().postprocessing(frame)
         return frame

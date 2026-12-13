@@ -41,7 +41,11 @@ def toggle_display():
         print("Display on: " + str(settings.display_on))
 
 def decrease_brightness():
-    settings.default_brightness = min(100, settings.default_brightness + 5)
+    # Keep it at or above 0
+    settings.default_brightness = max(0, settings.default_brightness - 5)
+    matrix.brightness = settings.default_brightness
 
 def increase_brightness():
-    settings.default_brightness = max(0, settings.default_brightness - 5)
+    # Keep it at or below 100
+    settings.default_brightness = min(100, settings.default_brightness + 5)
+    matrix.brightness = settings.default_brightness

@@ -1,16 +1,19 @@
 import sys, signal, time
 from core import settings, display, controls
-from apps import hello_app, home_app, spotify_app as spo, bahn_app
+from apps import hello_app, home_app, spotify_app as spo
 
 from PIL import Image
 import logging
 
 def main():
 
+
+    #os.system("python3 reset.py")
+
     logging.getLogger().setLevel(logging.INFO)
 
     #setup apps
-    settings.vertical_app_list = [home_app.HomeApp(), spo.SpotifyApp(), bahn_app.BahnApp()]
+    settings.vertical_app_list = [home_app.HomeApp(), spo.SpotifyApp()]
     
     frame: Image = settings.blank_screen
     

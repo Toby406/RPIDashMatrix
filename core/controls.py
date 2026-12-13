@@ -90,9 +90,9 @@ tiltSwitch: Button = Button(settings.tilt, pull_up=True)
 tiltSwitch.when_pressed = lambda: tilt()
 tiltSwitch.when_released = lambda: tilt()
 def tilt():
-    startTime = time.time()
-    while (time.time() - startTime < 0.4): # wait for ball to settle
-        pass
+ #   startTime = time.time()
+ #   while (time.time() - startTime < 0.4): # wait for ball to settle
+ #       pass
     if settings.debug:
         pass
         # print("Tilt" + tiltSwitch.is_pressed.__str__())
