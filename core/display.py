@@ -19,6 +19,12 @@ options.rows = settings.canvas_height
 options.cols = settings.canvas_width
 options.hardware_mapping = "regular"
 
+# HUB75 panels with FM6126A/FM6127 driver chips need a configuration-register
+# init sequence before they show anything. The rgbmatrix library sends it when
+# panel_type is set; this is the same sequence reset.py used to send manually.
+if settings.panel_type:
+    options.panel_type = settings.panel_type
+
 options.gpio_slowdown = 3
 
 #other options
@@ -33,19 +39,65 @@ options.brightness = settings.default_brightness
 
 matrix: RGBMatrix = RGBMatrix(options=options)
 
+# RGBMatrixEmulator (at least <= 0.20.0) does not allocate the canvas in its
+# constructor, so the first SetImage() would fail. Creating a frame canvas up
+# front is also the canonical usage of the real rgbmatrix library.
+matrix.CreateFrameCanvas()
+
 #base display features
 
-def toggle_display():
-    settings.display_on = not settings.display_on
+# Listeners are notified whenever the visible display state changes, so other
+# integrations (e.g. Home Assistant) can publish the new brightness/on-off state.
+_state_listeners = []
+
+def add_state_listener(callback):
+    if callback not in _state_listeners:
+        _state_listeners.append(callback)
+
+def remove_state_listener(callback):
+    try:
+        _state_listeners.remove(callback)
+    except ValueError:
+        pass
+
+def _notify_state_changed():
+    for callback in list(_state_listeners):
+        try:
+            callback()
+        except Exception as e:
+            print("Display: state listener failed:", e)
+
+def set_display(on: bool):
+    on = bool(on)
+    if settings.display_on == on:
+        return
+    settings.display_on = on
+    # Make the main loop push the new blank/normal frame immediately.
+    settings.mark_changed()
     if settings.debug:
         print("Display on: " + str(settings.display_on))
+    _notify_state_changed()
+
+def toggle_display():
+    set_display(not settings.display_on)
+
+def set_brightness(value: int):
+    value = max(0, min(100, int(value)))
+    if value == settings.default_brightness:
+        return
+    settings.default_brightness = value
+    matrix.brightness = value
+    # The emulator (and some hardware setups) picks up brightness on the next
+    # frame push; request one so the change is visible immediately.
+    settings.mark_changed()
+    _notify_state_changed()
 
 def decrease_brightness():
-    # Keep it at or above 0
-    settings.default_brightness = max(0, settings.default_brightness - 5)
-    matrix.brightness = settings.default_brightness
+    set_brightness(settings.default_brightness - 5)
 
 def increase_brightness():
-    # Keep it at or below 100
-    settings.default_brightness = min(100, settings.default_brightness + 5)
-    matrix.brightness = settings.default_brightness
+    set_brightness(settings.default_brightness + 5)
+
+def change_brightness(steps: int):
+    """Change brightness by ``steps`` detents (5% each)."""
+    set_brightness(settings.default_brightness + 5 * steps)

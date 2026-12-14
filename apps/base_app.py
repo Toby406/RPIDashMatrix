@@ -7,11 +7,11 @@ class BaseApp():
         self.need_update: bool = True
     
     def update(self) -> bool:
-        if (settings.input.value == settings.InputStatus.ENCODER_DECREASE):
-            settings.current_vertical_app_id = (settings.current_vertical_app_id - 1) % len(settings.vertical_app_list)
-            self.need_update = True
-        elif (settings.input.value == settings.InputStatus.ENCODER_INCREASE):
-            settings.current_vertical_app_id = (settings.current_vertical_app_id + 1) % len(settings.vertical_app_list)
+        delta = settings.input.encoder_delta
+        if delta:
+            settings.current_vertical_app_id = (
+                settings.current_vertical_app_id + delta
+            ) % len(settings.vertical_app_list)
             self.need_update = True
         else:
             self.need_update = False

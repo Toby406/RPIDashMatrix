@@ -1,4 +1,19 @@
 #!/usr/bin/python3
+"""Manual FM6126A panel initialization (legacy fallback).
+
+This bit-bangs the same 16-bit configuration words that the hzeller
+rpi-rgb-led-matrix library sends in its InitFM6126() routine:
+
+    b12 = "0111111111111111"  -> full brightness
+    b13 = "0000000001000000"  -> panel on
+
+The library now does this automatically when ``panel_type = FM6126A`` is set
+in config.ini, so this script is normally no longer needed. It is kept for
+troubleshooting and for panels whose chain configuration differs from what
+the library expects.
+
+Run it only on the Raspberry Pi, before starting Main.py.
+"""
 
 from __future__ import print_function
 from gpiozero import LED
@@ -58,7 +73,7 @@ for x in range(max):
 	y=x%16
 	if(y==0):
 		print(' ',end='')
-	if (b12[y:y+1] is "0"):
+	if (b12[y:y+1] == "0"):
 		print('0',end='')
 		xr1.off()
 		xr2.off()
@@ -95,7 +110,7 @@ for x in range(max):
         y=x%16
         if(y==0):
                 print(' ',end='')
-        if (b13[y:y+1] is "0"):
+        if (b13[y:y+1] == "0"):
                 print('0',end='')
                 xr1.off()
                 xr2.off()

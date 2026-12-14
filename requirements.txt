@@ -1,0 +1,15 @@
+# Core runtime
+Pillow>=10.0.0
+python-dateutil>=2.9.0.post0
+requests>=2.31.0
+
+# Display: RGB matrix emulator - used automatically when the
+# rpi-rgb-led-matrix submodule isn't built (see core/display.py)
+RGBMatrixEmulator>=0.19.0
+
+# Apps / APIs
+spotipy>=2.24.0
+# Optional: Japanese title Romanization. Requires fugashi/MeCab which has no
+# wheels for the newest Python versions, so skip it where it can't build.
+cutlet>=0.3.0; python_version < "3.15"
+pyhafas>=0.6.1

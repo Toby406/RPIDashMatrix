@@ -1,8 +1,10 @@
 import configparser
+from collections import deque
 from enum import Enum
 import os
+import threading
 from PIL import Image
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 # Set path to main directory
 current_path: str = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
@@ -19,8 +21,8 @@ parsed_configs: list[str] = configs.read(config_path)
 key_path: str = current_path + "/keys.ini"
 print("Loading key from: " + key_path)
 
-# Load key file
-keys = configparser.ConfigParser()
+# Load key file (no interpolation: secrets may contain '%' characters)
+keys = configparser.ConfigParser(interpolation=None)
 parsed_keys: list[str] = keys.read(key_path)
 
 
@@ -34,6 +36,14 @@ if len(parsed_keys) == 0:
     print("Error: Key file keys.ini not found.")
     exit(1)
 
+# Keep the secrets file private when it exists (it is already gitignored).
+try:
+    if os.path.exists(key_path) and (os.stat(key_path).st_mode & 0o077):
+        os.chmod(key_path, 0o600)
+        print("Restricted permissions of keys.ini to 0600.")
+except OSError:
+    pass
+
 # Generate other paths from config file
 
 font_path: str = current_path + configs["PATHS"]["font_path"]
@@ -44,6 +54,7 @@ rgbmatrixlib_path: str = current_path + configs["PATHS"]["rgbmatrixlib_path"]
 canvas_width: int = configs.getint("DISPLAY", "canvas_width", fallback=64)
 canvas_height: int = configs.getint("DISPLAY", "canvas_height", fallback=32)
 default_brightness: int = configs.getint("DISPLAY", "default_brightness", fallback=50)
+panel_type: str = (configs.get("DISPLAY", "panel_type", fallback="FM6126A") or "").strip()
 blank_screen: Image = Image.new("RGB", (canvas_width, canvas_height), (0, 0, 0))
 
 # Pin configuration
@@ -51,6 +62,23 @@ enc_switch: int = configs.getint("PINS", "enc_switch", fallback=5)
 enc_A: int = configs.getint("PINS", "enc_A", fallback=13)
 enc_B: int = configs.getint("PINS", "enc_B", fallback=6)
 tilt: int = configs.getint("PINS", "tilt", fallback=26)
+
+# Encoder / button tuning
+enc_bouncetime: int = configs.getint("CONTROLS", "enc_bouncetime", fallback=1)
+enc_steps_per_detent: int = configs.getint(
+    "CONTROLS", "enc_steps_per_detent", fallback=4
+)
+enc_switch_pull_up: bool = configs.getboolean(
+    "CONTROLS", "enc_switch_pull_up", fallback=False
+)
+enc_reverse: bool = configs.getboolean("CONTROLS", "enc_reverse", fallback=False)
+long_press_time: float = configs.getfloat(
+    "CONTROLS", "long_press_time", fallback=0.5
+)
+click_window: float = configs.getfloat("CONTROLS", "click_window", fallback=0.3)
+tilt_settle_time: float = configs.getfloat(
+    "CONTROLS", "tilt_settle_time", fallback=0.4
+)
 
 # Unit configuration
 temp_unit: str = configs.get("UNITS", "temp_unit", fallback="C")
@@ -95,10 +123,28 @@ class InputData:
     value: InputStatus = InputStatus.NOTHING
     horizontal: bool = False
     held: bool = False
-    changed: bool = True
     pressed: bool = False
+    # Encoder detents are queued so fast turns do not get collapsed into a
+    # single event by the ~10 Hz main loop. Positive = clockwise.
+    encoder_events: deque = field(default_factory=deque)
+    encoder_delta: int = 0
 
 input: InputData = InputData()
+
+# Wakes the main loop immediately when something changed (input, API data,
+# artwork, display state). It waits on this instead of busy-polling.
+wake_event: threading.Event = threading.Event()
+
+# Monotonic change counter. Main compares snapshots instead of clearing a
+# boolean, so a change arriving during a frame update is never lost.
+change_counter: int = 0
+_change_lock = threading.Lock()
+
+def mark_changed() -> None:
+    global change_counter
+    with _change_lock:
+        change_counter += 1
+    wake_event.set()
 
 
 

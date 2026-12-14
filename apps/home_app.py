@@ -21,10 +21,9 @@ class HomeApp(base_app.BaseApp):
         if(not settings.input.held):
             super().update()
         else:
-            if(settings.input.value == settings.InputStatus.ENCODER_INCREASE):
-                display.increase_brightness()
-            elif(settings.input.value == settings.InputStatus.ENCODER_DECREASE):
-                display.decrease_brightness()
+            delta = settings.input.encoder_delta
+            if delta:
+                display.change_brightness(delta)
 
         self.current_time = datetime.now(self.tz)
         if(self.last_minutes != self.current_time.minute):
