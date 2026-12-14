@@ -13,7 +13,7 @@ from .api import RpiDashMatrixApi
 from .const import CONF_TOKEN, DOMAIN
 from .coordinator import RpiDashMatrixCoordinator
 
-PLATFORMS: list[Platform] = [Platform.LIGHT]
+PLATFORMS: list[Platform] = [Platform.LIGHT, Platform.SELECT]
 
 
 @dataclass

@@ -119,11 +119,55 @@ class HttpApiServer:
 
     # ------------------------------------------------------------------ state
 
+    @staticmethod
+    def _app_name(app):
+        names = {
+            "HomeApp": "Home",
+            "SpotifyApp": "Spotify",
+            "DepartureApp": "Departures",
+        }
+        cls = type(app).__name__
+        return names.get(cls, cls[:-3] if cls.endswith("App") else cls)
+
+    def _apps(self):
+        return [
+            self._app_name(app)
+            for app in getattr(settings, "vertical_app_list", [])
+        ]
+
+    def _set_app(self, target) -> bool:
+        apps = getattr(settings, "vertical_app_list", [])
+        if not apps:
+            return False
+
+        if isinstance(target, str) and target.strip().isdigit():
+            target = int(target.strip())
+
+        index = None
+        if isinstance(target, int):
+            if 0 <= target < len(apps):
+                index = target
+        elif isinstance(target, str):
+            wanted = target.strip().lower()
+            for i, app in enumerate(apps):
+                if wanted in (
+                    self._app_name(app).lower(),
+                    type(app).__name__.lower(),
+                ):
+                    index = i
+                    break
+
+        if index is None:
+            return False
+        settings.current_vertical_app_id = index
+        settings.mark_changed()
+        return True
+
     def _state(self):
         apps = getattr(settings, "vertical_app_list", [])
-        app_name = None
+        app = None
         try:
-            app_name = type(apps[settings.current_vertical_app_id]).__name__
+            app = apps[settings.current_vertical_app_id]
         except Exception:
             pass
         return {
@@ -131,7 +175,9 @@ class HttpApiServer:
             "brightness": settings.default_brightness,
             "width": settings.canvas_width,
             "height": settings.canvas_height,
-            "app": app_name,
+            "app": type(app).__name__ if app is not None else None,
+            "app_name": self._app_name(app) if app is not None else None,
+            "apps": self._apps(),
         }
 
     def _turn_on(self):
@@ -199,6 +245,8 @@ class HttpApiServer:
                 path = urlparse(self.path).path
                 if path == "/api/state":
                     bridge._send_json(self, 200, bridge._state())
+                elif path == "/api/apps":
+                    bridge._send_json(self, 200, bridge._apps())
                 elif path == "/api/health":
                     bridge._send_json(self, 200, {"status": "ok"})
                 else:
@@ -242,6 +290,17 @@ class HttpApiServer:
                         )
                         return
                     bridge._set_brightness(value)
+                elif path == "/api/app":
+                    data = bridge._read_json(self)
+                    if not isinstance(data, dict):
+                        bridge._send_json(
+                            self, 400, {"error": "expected JSON body with 'app'"}
+                        )
+                        return
+                    target = data.get("app", data.get("index"))
+                    if not bridge._set_app(target):
+                        bridge._send_json(self, 400, {"error": "unknown app"})
+                        return
                 else:
                     bridge._send_json(self, 404, {"error": "not found"})
                     return

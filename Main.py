@@ -10,7 +10,7 @@ os.chdir(settings.current_path)
 
 from core import display, controls
 from core import http_api
-from apps import hello_app, home_app, spotify_app as spo
+from apps import hello_app, home_app, spotify_app as spo, departure_app
 
 from PIL import Image
 import logging
@@ -30,7 +30,11 @@ def main():
     http_server.start()
 
     #setup apps
-    settings.vertical_app_list = [home_app.HomeApp(), spo.SpotifyApp()]
+    settings.vertical_app_list = [
+        home_app.HomeApp(),
+        spo.SpotifyApp(),
+        departure_app.DepartureApp(),
+    ]
     
     frame: Image = settings.blank_screen
     frame_changed: bool = True

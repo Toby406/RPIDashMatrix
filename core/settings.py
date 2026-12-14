@@ -80,6 +80,39 @@ tilt_settle_time: float = configs.getfloat(
     "CONTROLS", "tilt_settle_time", fallback=0.4
 )
 
+# Departure app
+departure_url: str = configs.get(
+    "DEPARTURES", "url", fallback="https://api.transitous.org/api"
+).strip()
+
+
+def _private_departure_value(option: str, env_var: str) -> str:
+    value = os.environ.get(env_var, "").strip()
+    if value:
+        return value
+    value = (keys.get("DEPARTURES", option, fallback="") or "").strip()
+    if value:
+        return value
+    return (configs.get("DEPARTURES", option, fallback="") or "").strip()
+
+
+departure_station_name: str = _private_departure_value(
+    "station_name", "DEPARTURE_STATION_NAME"
+)
+departure_station_id: str = _private_departure_value(
+    "station_id", "DEPARTURE_STATION_ID"
+)
+departure_line: str = configs.get("DEPARTURES", "line", fallback="4").strip()
+departure_direction: str = configs.get(
+    "DEPARTURES", "direction", fallback="Garbsen"
+).strip()
+departure_walk_minutes: int = configs.getint(
+    "DEPARTURES", "walk_minutes", fallback=5
+)
+departure_refresh_seconds: int = configs.getint(
+    "DEPARTURES", "refresh_seconds", fallback=30
+)
+
 # Unit configuration
 temp_unit: str = configs.get("UNITS", "temp_unit", fallback="C")
 
@@ -121,7 +154,7 @@ input_disabled: bool = True
 @dataclass()
 class InputData:
     value: InputStatus = InputStatus.NOTHING
-    horizontal: bool = False
+    horizontal: bool = True
     held: bool = False
     pressed: bool = False
     # Encoder detents are queued so fast turns do not get collapsed into a

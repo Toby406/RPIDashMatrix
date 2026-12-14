@@ -69,3 +69,12 @@ class RpiDashMatrixApi:
         return await self._request(
             "POST", "/api/brightness", {"brightness": brightness}
         )
+
+    async def get_apps(self) -> list[str]:
+        """Return the list of available dashboard apps."""
+        apps = await self._request("GET", "/api/apps")
+        return apps if isinstance(apps, list) else []
+
+    async def set_app(self, app: str) -> dict[str, Any]:
+        """Switch the dashboard to the named app."""
+        return await self._request("POST", "/api/app", {"app": app})

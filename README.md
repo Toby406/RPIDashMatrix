@@ -114,6 +114,43 @@ cannot reach the Pi (e.g. no tunnel), the login helper also offers a paste
 fallback: copy the full URL you were redirected to and paste it into the
 terminal.
 
+## Departures
+
+The departure screen uses the open [Transitous](https://transitous.org/)
+MOTIS API and shows the next matching departure plus a green/yellow/red
+urgency scale. Non-secret settings go in `config.ini`:
+
+```ini
+[DEPARTURES]
+url = https://api.transitous.org/api
+line = 4
+direction = Garbsen
+walk_minutes = 5
+refresh_seconds = 30
+```
+
+The private stop name/ID go in `keys.ini` (gitignored) or environment
+variables `DEPARTURE_STATION_NAME` / `DEPARTURE_STATION_ID`:
+
+```ini
+[DEPARTURES]
+station_name =
+station_id =
+```
+
+The scale uses `walk_minutes` as the hard limit:
+
+- **Green**: departure in at least `walk_minutes + 3`
+- **Yellow**: `walk_minutes` to `walk_minutes + 3`
+- **Red**: less than `walk_minutes`
+
+If station lookup fails, put the Transitous/MOTIS stop ID into `station_id`
+in `keys.ini` and restart. Transitous data sources and attribution:
+https://transitous.org/sources/
+
+The app runs in the normal app rotation and can be selected from Home
+Assistant.
+
 ## Home Assistant
 
 This repository ships a small Home Assistant custom integration that talks to
@@ -177,6 +214,46 @@ HTTP API endpoints (token via `X-API-Token` header when configured):
 | `/api/display` | POST | `{"on": true}` |
 | `/api/brightness` | POST | `{"brightness": 42}` |
 | `/api/on` / `/api/off` | POST | – |
+| `/api/app` | POST | `{"app": "Departures"}` |
+| `/api/apps` | GET | – |
+
+### Workday schedule
+
+The integration creates a **Active app** select entity with the options
+`Home`, `Spotify`, and `Departures`. Use a normal Home Assistant automation:
+
+```yaml
+automation:
+  - alias: Show departures before work
+    triggers:
+      - trigger: time
+        at: "07:00:00"
+    conditions:
+      - condition: state
+        entity_id: binary_sensor.workday
+        state: "on"
+    actions:
+      - action: select.select_option
+        target:
+          entity_id: select.rpi_dash_matrix_active_app
+        data:
+          option: "Departures"
+
+  - alias: Leave departures after work window
+    triggers:
+      - trigger: time
+        at: "09:00:00"
+    conditions:
+      - condition: state
+        entity_id: binary_sensor.workday
+        state: "on"
+    actions:
+      - action: select.select_option
+        target:
+          entity_id: select.rpi_dash_matrix_active_app
+        data:
+          option: "Home"
+```
 
 ## Performance / power
 
